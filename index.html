@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>AI Director</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI Director">
+<meta name="theme-color" content="#0c0d10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --bg:#0c0d10; --panel:#15171c; --panel2:#1c1f26; --line:#2a2e38;
+  --ink:#f1efe9; --mute:#8d93a1; --amber:#ffb224; --rec:#ff453a; --ok:#35c26b; --warn:#ff8a3d;
+  --r:14px; --mono:ui-monospace,"SF Mono",Menlo,monospace;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font:16px/1.5 -apple-system,"Sukhumvit Set","Thonburi","Noto Sans Thai",system-ui,sans-serif;overscroll-behavior-y:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+#app{min-height:100%;padding:calc(env(safe-area-inset-top) + 56px) 16px calc(env(safe-area-inset-bottom) + 96px);max-width:560px;margin:0 auto}
+.top{position:fixed;inset:0 0 auto 0;z-index:20;height:calc(env(safe-area-inset-top) + 52px);padding:env(safe-area-inset-top) 12px 0;
+  display:flex;align-items:center;gap:8px;background:rgba(12,13,16,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.top h1{flex:1;margin:0;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.top h1 b{color:var(--amber)}
+.ib{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font-size:20px;color:var(--ink)}
+.ib:active{background:var(--panel2)}
+.tabs{position:fixed;inset:auto 0 0 0;z-index:20;padding:8px 12px calc(env(safe-area-inset-bottom) + 8px);display:flex;gap:8px;
+  background:rgba(12,13,16,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line)}
+.tabs button{flex:1;height:48px;border-radius:12px;font-weight:600;color:var(--mute);background:var(--panel)}
+.tabs button.on{color:#111;background:var(--amber)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin:0 0 12px}
+.card h2{margin:0 0 8px;font-size:15px;font-weight:700}
+.eyebrow{font:600 11px/1 var(--mono);letter-spacing:.14em;color:var(--amber);text-transform:uppercase;margin:18px 2px 8px}
+.mute{color:var(--mute)} .small{font-size:13px} .mono{font-family:var(--mono)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:50px;padding:10px 14px;border-radius:12px;
+  font-weight:700;background:var(--panel2);border:1px solid var(--line);text-align:center}
+.btn:active{transform:scale(.985)} .btn[disabled]{opacity:.45}
+.btn.pri{background:var(--amber);color:#111;border-color:transparent}
+.btn.rec{background:var(--rec);color:#fff;border-color:transparent}
+.btn.ghost{background:none}
+a.btn{color:inherit;text-decoration:none}
+.row{display:flex;gap:8px} .row>*{flex:1;min-width:0}
+label.f{display:block;margin:0 0 12px} label.f>span{display:block;font-size:13px;color:var(--mute);margin:0 0 5px}
+input[type=text],input[type=password],input[type=url],input[type=number],select,textarea{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;
+  background:#0f1115;border:1px solid var(--line);outline:0;-webkit-appearance:none;appearance:none}
+textarea{min-height:76px;resize:vertical;line-height:1.45}
+select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,#8d93a1 50%),linear-gradient(135deg,#8d93a1 50%,transparent 50%);background-position:calc(100% - 17px) 20px,calc(100% - 12px) 20px;background-size:5px 5px;background-repeat:no-repeat}
+input:focus,select:focus,textarea:focus{border-color:var(--amber)}
+.pill{display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:var(--panel2);color:var(--mute);white-space:nowrap}
+.pill.ok{background:rgba(53,194,107,.16);color:var(--ok)} .pill.bad{background:rgba(255,69,58,.16);color:var(--rec)}
+.pill.wait{background:rgba(255,178,36,.16);color:var(--amber)} .pill.demo{background:#3a2d5c;color:#cdb8ff}
+/* slate-style scene card */
+.scene{padding:0;overflow:hidden}
+.scene>.hd{display:flex;gap:12px;align-items:center;padding:10px;width:100%;text-align:left}
+.thumb{width:54px;aspect-ratio:9/16;border-radius:8px;background:#000 center/cover;flex:none;border:1px solid var(--line)}
+.slate{font:700 11px/1.3 var(--mono);letter-spacing:.06em;color:var(--amber);display:block}
+.scene .ti{font-weight:700;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;margin:3px 0 4px}
+.scene .bd{padding:0 12px 14px;border-top:1px dashed var(--line)}
+.ref{position:relative;margin:12px auto;width:62%;max-width:240px;aspect-ratio:9/16;background:#000;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+.ref video,.ref iframe,.ref img{width:100%;height:100%;object-fit:cover;display:block;border:0}
+.ref .tag{position:absolute;left:8px;top:8px;font:700 10px/1 var(--mono);letter-spacing:.1em;background:rgba(0,0,0,.6);padding:5px 7px;border-radius:6px;color:var(--amber);pointer-events:none}
+.spec{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.spec div{background:#0f1115;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.spec dt{font-size:11px;color:var(--mute)} .spec dd{margin:0;font-size:14px;font-weight:600;line-height:1.35}
+ul.tick{list-style:none;margin:6px 0;padding:0} ul.tick li{position:relative;padding:3px 0 3px 22px;font-size:14px}
+ul.tick li:before{content:"";position:absolute;left:4px;top:11px;width:8px;height:8px;border-radius:2px;background:var(--amber)}
+ul.tick.res li.y:before{background:var(--ok)} ul.tick.res li.n:before{background:var(--rec)}
+.verdict{border-radius:12px;padding:12px;margin:12px 0;border:1px solid var(--line);background:#0f1115}
+.verdict.ok{border-color:rgba(53,194,107,.5)} .verdict.bad{border-color:rgba(255,69,58,.5)}
+.verdict .big{font-size:18px;font-weight:800} .verdict .sc{font:700 13px var(--mono);color:var(--mute)}
+.bar{height:6px;border-radius:9px;background:var(--panel2);overflow:hidden;margin:10px 0}
+.bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .2s}
+.busy{position:fixed;inset:0;z-index:60;background:rgba(8,9,11,.88);display:grid;place-items:center;padding:28px;text-align:center}
+.busy .box{width:100%;max-width:340px}
+.spin{width:38px;height:38px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--amber);margin:0 auto 14px;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:70;background:#262a33;border:1px solid var(--line);
+  border-radius:12px;padding:12px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.err{border-color:var(--rec)}
+/* camera */
+.cam{position:fixed;inset:0;z-index:50;background:#000}
+.cam video,.cam img.ghost{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam img.ghost{pointer-events:none;opacity:.35}
+.cam .hud{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;justify-content:space-between;align-items:center;
+  background:linear-gradient(#000a,transparent);font:700 13px var(--mono)}
+.cam .ctl{position:absolute;left:0;right:0;bottom:0;padding:16px 18px calc(env(safe-area-inset-bottom) + 18px);background:linear-gradient(transparent,#000c)}
+.cam .shut{width:74px;height:74px;border-radius:50%;border:4px solid #fff;display:grid;place-items:center;margin:0 auto}
+.cam .shut i{width:56px;height:56px;border-radius:50%;background:var(--rec);transition:.15s}
+.cam .shut.on i{width:28px;height:28px;border-radius:7px}
+.cam .count{position:absolute;inset:0;display:grid;place-items:center;font:800 120px var(--mono);color:#fff;text-shadow:0 4px 30px #000;pointer-events:none}
+.cam input[type=range]{width:100%}
+canvas#stage{display:block;width:62%;max-width:250px;margin:0 auto 12px;border-radius:12px;background:#000;border:1px solid var(--line)}
+video.out{display:block;width:70%;max-width:280px;margin:0 auto 12px;border-radius:12px;background:#000}
+.tl{display:grid;grid-template-columns:auto 1fr 74px 74px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)}
+.tl:last-child{border:0} .tl input{min-height:40px;padding:6px 8px;text-align:center;font-family:var(--mono);font-size:14px}
+details{margin:8px 0} summary{cursor:pointer;font-weight:600;padding:6px 0}
+.cue{display:grid;grid-template-columns:58px 1fr;gap:8px;align-items:center;margin:6px 0} .cue span{font:12px var(--mono);color:var(--mute)}
+.empty{text-align:center;padding:36px 10px;color:var(--mute)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><button class="ib hide" id="back" aria-label="กลับ">‹</button><h1 id="title">AI <b>Director</b></h1><button class="ib" id="gear" aria-label="ตั้งค่า">⚙︎</button></div>
+<main id="app"></main>
+<nav class="tabs hide" id="tabs">
+  <button data-tab="scenes">ฉาก &amp; ถ่าย</button><button data-tab="edit">ตัดต่อ &amp; Sub</button>
+</nav>
+<input type="file" id="pickCam" accept="video/*" capture="environment" class="hide">
+<input type="file" id="pickLib" accept="video/*" class="hide">
+
+<script>
+'use strict';
+/* ============ helpers ============ */
+const $=(s,el=document)=>el.querySelector(s), $$=(s,el=document)=>[...el.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const num=(x,d=0)=>{x=parseFloat(x);return isFinite(x)?x:d};
+const fmt=s=>(Math.round(num(s)*10)/10).toFixed(1)+' วิ';
+const tc=s=>{s=Math.max(0,num(s));const m=Math.floor(s/60),r=s-m*60;return String(m).padStart(2,'0')+':'+r.toFixed(1).padStart(4,'0')};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+function toast(msg,err){const t=document.createElement('div');t.className='toast'+(err?' err':'');t.textContent=msg;document.body.append(t);setTimeout(()=>t.remove(),err?6500:2800)}
+let busyEl=null;
+function busy(msg,pct){
+  if(msg===false){busyEl&&busyEl.remove();busyEl=null;return}
+  if(!busyEl){busyEl=document.createElement('div');busyEl.className='busy';busyEl.innerHTML='<div class="box"><div class="spin"></div><div id="bm"></div><div class="bar"><i></i></div><div class="small mute">อย่าปิดหรือสลับแอพระหว่างทำงาน</div></div>';document.body.append(busyEl)}
+  $('#bm',busyEl).textContent=msg; $('.bar',busyEl).style.visibility=pct==null?'hidden':'visible'; if(pct!=null)$('.bar i',busyEl).style.width=clamp(pct*100,0,100)+'%';
+}
+
+/* ============ storage ============ */
+const DB=(()=>{let p;
+  const open=()=>p||(p=new Promise((res,rej)=>{const r=indexedDB.open('ai-director',1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('projects',{keyPath:'id'});r.result.createObjectStore('blobs')};
+    r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
+  const tx=async(st,mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction(st,mode);const q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error)})};
+  return{get:(s,k)=>tx(s,'readonly',o=>o.get(k)),put:(s,v,k)=>tx(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)),
+    del:(s,k)=>tx(s,'readwrite',o=>o.delete(k)),all:s=>tx(s,'readonly',o=>o.getAll()),keys:s=>tx(s,'readonly',o=>o.getAllKeys())}})();
+const S=Object.assign({apiKey:'',model:'',demo:false},(()=>{try{return JSON.parse(localStorage.getItem('aid.settings')||'{}')}catch{return{}}})());
+const saveS=()=>{try{localStorage.setItem('aid.settings',JSON.stringify(S))}catch{}};
+const urls=new Map();
+async function blobURL(key){if(urls.has(key))return urls.get(key);const b=await DB.get('blobs',key);if(!b)return null;const u=URL.createObjectURL(b);urls.set(key,u);return u}
+function dropURL(key){const u=urls.get(key);if(u){URL.revokeObjectURL(u);urls.delete(key)}}
+const saveP=p=>DB.put('projects',p);
+
+/* ============ Gemini ============ */
+const G={base:'https://generativelanguage.googleapis.com',
+  hdr(){return{'x-goog-api-key':S.apiKey}},
+  err(status,j){const m=j?.error?.message||j?.raw||'';
+    if(status===400&&/API key/i.test(m))return'API key ไม่ถูกต้อง ตรวจในหน้าตั้งค่า';
+    if(status===403)return'API key นี้ไม่มีสิทธิ์ใช้งาน ('+m.slice(0,120)+')';
+    if(status===404)return'ไม่พบโมเดลนี้ เลือกโมเดลอื่นในหน้าตั้งค่า';
+    if(status===429)return'ใช้โควต้า Gemini เกินกำหนด รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดล';
+    if(status>=500)return'เซิร์ฟเวอร์ Gemini ขัดข้องชั่วคราว ลองใหม่อีกครั้ง';
+    return'Gemini ตอบกลับผิดพลาด '+status+': '+m.slice(0,200)},
+  async json(url,opt={}){let r;try{r=await fetch(url,{...opt,headers:{...this.hdr(),...(opt.headers||{})}})}catch(e){throw new Error('เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต')}
+    const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}} if(!r.ok){const e=new Error(this.err(r.status,j));e.status=r.status;throw e} return j},
+  async models(){const j=await this.json(this.base+'/v1beta/models?pageSize=200');
+    return(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/.test(m.name)&&!/image|tts|embed|live|audio|robot|computer/i.test(m.name))
+      .map(m=>m.name.replace(/^models\//,'')).sort().reverse()},
+  pickDefault(list){return list.find(n=>/^gemini-[\d.]+-flash$/.test(n))||list.find(n=>/flash/.test(n)&&!/lite/.test(n))||list[0]||''},
+  xhr(url,headers,body,onp){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST',url);for(const k in headers)x.setRequestHeader(k,headers[k]);
+    x.upload.onprogress=e=>e.lengthComputable&&onp&&onp(e.loaded/e.total);
+    x.onload=()=>{let j;try{j=JSON.parse(x.responseText)}catch{j={raw:x.responseText}} x.status<300?res(j):rej(Object.assign(new Error(G.err(x.status,j)),{status:x.status}))};
+    x.onerror=()=>rej(new Error('อัพโหลดไม่สำเร็จ ตรวจอินเทอร์เน็ต'));x.send(body)})},
+  mime(b){const t=(b.type||'video/mp4').split(';')[0];return t==='video/quicktime'?'video/mov':t},
+  async upload(blob,name,onp){const mime=this.mime(blob);let up=null,file;
+    try{const r=await fetch(this.base+'/upload/v1beta/files',{method:'POST',headers:{...this.hdr(),'X-Goog-Upload-Protocol':'resumable','X-Goog-Upload-Command':'start',
+        'X-Goog-Upload-Header-Content-Length':String(blob.size),'X-Goog-Upload-Header-Content-Type':mime,'Content-Type':'application/json'},body:JSON.stringify({file:{display_name:name}})});
+      if(r.status===400||r.status===403||r.status===429){let j={};try{j=await r.json()}catch{} throw Object.assign(new Error(this.err(r.status,j)),{fatal:1})}
+      if(r.ok)up=r.headers.get('x-goog-upload-url')}catch(e){if(e.fatal)throw e}
+    if(up)file=(await this.xhr(up,{'X-Goog-Upload-Offset':'0','X-Goog-Upload-Command':'upload, finalize'},blob,onp)).file;
+    else{const B='aid'+uid();const body=new Blob(['--'+B+'\r\nContent-Type: application/json; charset=utf-8\r\n\r\n'+JSON.stringify({file:{display_name:name,mimeType:mime}})+'\r\n--'+B+'\r\nContent-Type: '+mime+'\r\n\r\n',blob,'\r\n--'+B+'--']);
+      file=(await this.xhr(this.base+'/upload/v1beta/files',{...this.hdr(),'X-Goog-Upload-Protocol':'multipart','Content-Type':'multipart/related; boundary='+B},body,onp)).file}
+    if(!file?.name)throw new Error('อัพโหลดไฟล์ไป Gemini ไม่สำเร็จ');
+    for(let i=0;i<90&&file.state!=='ACTIVE';i++){if(file.state==='FAILED')throw new Error('Gemini ประมวลผลวิดีโอไม่สำเร็จ ลองไฟล์ .mp4 หรือ .mov อื่น');await sleep(2000);file=await this.json(this.base+'/v1beta/'+file.name)}
+    if(file.state!=='ACTIVE')throw new Error('Gemini ประมวลผลวิดีโอนานเกินไป ลองใหม่อีกครั้ง');
+    return{uri:file.uri,mime:file.mimeType||mime}},
+  async generate(parts){const body={contents:[{role:'user',parts}],generationConfig:{temperature:0.2,responseMimeType:'application/json'}};
+    const j=await this.json(this.base+'/v1beta/models/'+S.model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const txt=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+    if(!txt)throw new Error('AI ไม่ส่งคำตอบกลับมา'+(j.promptFeedback?.blockReason?' ('+j.promptFeedback.blockReason+')':''));
+    return parseJSON(txt)},
+  async video(part,text,fps){ // try denser frame sampling first, fall back if the API refuses it
+    if(fps){try{return await this.generate([{...part,videoMetadata:{fps}},{text}])}catch(e){if(e.status!==400)throw e}}
+    return this.generate([part,{text}])}
+};
+function parseJSON(t){t=t.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  try{return JSON.parse(a>=0?t.slice(a,b+1):t)}catch{throw new Error('AI ตอบกลับมาในรูปแบบที่อ่านไม่ได้ ลองวิเคราะห์ใหม่อีกครั้ง')}}
+
+const P_ANALYZE=brief=>`คุณคือผู้กำกับและ script supervisor มืออาชีพ งานคือ "แกะ" คลิปสั้นแนวตั้งนี้ทีละช็อตให้ละเอียดจนทีมงานถ่ายซ้ำด้วยมือถือได้เหมือนต้นฉบับ
+กติกา:
+- แบ่งฉากทุกครั้งที่มีการตัดภาพ (cut) หรือเปลี่ยนมุม/สถานที่ ห้ามรวมหลายช็อตเป็นฉากเดียว เวลาเป็นวินาที ทศนิยม 1-2 ตำแหน่ง ต่อเนื่องกันตั้งแต่ 0 จนจบคลิป
+- บรรยายสิ่งที่ "เห็นจริง" ในภาพ: ขนาดภาพ มุมกล้อง ความสูงกล้อง การเคลื่อนกล้อง ตำแหน่งตัวแบบในเฟรม ท่าทาง/แอ็กชันทีละจังหวะ แสง ฉากหลัง พร็อพ
+- ห้ามถอดคำพูดหรือเนื้อเพลงของต้นฉบับแบบคำต่อคำ ให้สรุปใจความและหน้าที่ของประโยคนั้นแทน (speech_gist) แล้วเขียนบทใหม่ (my_speech) สำหรับสินค้า/เนื้อหาของผู้ใช้ ให้ยาวพอดีกับเวลาของฉากและจังหวะเดียวกัน
+- my_text คือข้อความบนจอเวอร์ชันของผู้ใช้ ถ้าต้นฉบับไม่มีข้อความในฉากนั้นให้เป็นสตริงว่าง
+- ตอบเป็นภาษาไทย ตอบ JSON อย่างเดียว
+ข้อมูลของผู้ใช้ (สินค้า/เนื้อหาที่จะถ่าย): ${brief||'ไม่ได้ระบุ ให้เขียนบทกลางๆ ที่แก้ต่อได้ง่าย'}
+รูปแบบ JSON:
+{"title":"ชื่อสั้นๆของคลิป","summary":"คลิปนี้คืออะไร 1-2 ประโยค","duration":0,"aspect":"9:16|1:1|4:5|16:9","pacing":"จังหวะตัดต่อ","hook":"3 วินาทีแรกดึงคนดูอย่างไร",
+"audio":"เสียงพูด/เพลง/เอฟเฟกต์ ใช้อย่างไร (ไม่ต้องระบุเนื้อเพลง)","text_style":"สไตล์ข้อความบนจอและตำแหน่ง","sub_pos":"top|center|bottom","why":["เหตุผลที่คลิปนี้เวิร์ก"],
+"scenes":[{"start":0,"end":0,"name":"ชื่อฉากสั้นๆ","shot":"ขนาดภาพ เช่น Close-up / Medium / Wide","angle":"มุมและความสูงกล้อง","move":"การเคลื่อนกล้อง หรือ ตั้งนิ่ง","framing":"ตัวแบบอยู่ตรงไหนของเฟรม เว้นที่ว่างอย่างไร",
+"action":"ทำอะไรบ้าง เรียงทีละจังหวะ","setting":"สถานที่ ฉากหลัง พร็อพ","light":"ทิศทางและลักษณะแสง","text":"ข้อความบนจอของต้นฉบับ (สรุป)","speech_gist":"ใจความเสียงพูดของต้นฉบับ","my_speech":"บทพูดของผู้ใช้","my_text":"ข้อความบนจอของผู้ใช้",
+"transition":"วิธีเชื่อมไปฉากถัดไป เช่น ตัดตรง / match cut / ปัดกล้อง","tips":["วิธีถ่ายด้วยมือถือให้ได้แบบนี้ 2-4 ข้อ"],"must":["สิ่งที่ต้องเหมือนต้นฉบับ 2-4 ข้อ ใช้ตรวจ take"]}]}`;
+
+const P_REVIEW=(sc,hasRef)=>`คุณคือผู้กำกับที่กำลังตรวจ take ที่ถ่ายมา เทียบกับฉากต้นฉบับ ${hasRef?'ภาพนิ่ง 3 ภาพแรกคือเฟรมต้น กลาง ท้ายของฉากต้นฉบับ ':''}วิดีโอคือ take ของผู้ใช้
+สเปกฉากที่ต้องได้: ${JSON.stringify({shot:sc.shot,angle:sc.angle,move:sc.move,framing:sc.framing,action:sc.action,light:sc.light,must:sc.must,speech:sc.my_speech,duration:+(sc.end-sc.start).toFixed(2)})}
+ตรวจอย่างเข้มงวดแต่ยุติธรรม: ตัวสินค้า/คน/สถานที่ต่างจากต้นฉบับได้ แต่ขนาดภาพ มุมกล้อง การเคลื่อนกล้อง การจัดเฟรม แอ็กชัน จังหวะ และความยาว ต้องตรง ภาพต้องชัด ไม่สั่น แสงพอ เสียงพูดชัด
+ให้ pass=true เมื่อใช้งานจริงได้เลย (score 80 ขึ้นไป และไม่มีข้อผิดพลาดร้ายแรง) ถ้าไม่ผ่านให้บอกวิธีแก้สำหรับ take ถัดไปแบบทำตามได้ทันที
+best_start/best_end คือช่วงเวลาใน take (วินาที) ที่ควรตัดไปใช้ ยาวใกล้เคียง ${(sc.end-sc.start).toFixed(1)} วินาทีที่สุด
+transcript คือเสียงพูดใน take แบ่งเป็นวลีสั้นๆ สำหรับทำซับ วลีละไม่เกิน 22 ตัวอักษร พร้อมเวลาเริ่ม-จบเป็นวินาทีใน take ถ้าไม่มีเสียงพูดให้เป็นอาร์เรย์ว่าง
+ตอบเป็นภาษาไทย JSON อย่างเดียว:
+{"pass":true,"score":0,"summary":"สรุป 1 ประโยค","checks":[{"item":"หัวข้อที่ตรวจ","ok":true,"note":"สิ่งที่เห็น"}],"fix":["สิ่งที่ต้องแก้ใน take ถัดไป"],"best_start":0,"best_end":0,"transcript":[{"start":0,"end":0,"text":""}]}`;
+
+/* ============ video utils ============ */
+function loadVideo(url){return new Promise((res,rej)=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.setAttribute('playsinline','');
+  let done=false;const ok=()=>{if(!done){done=true;res(v)}};v.onloadeddata=ok;v.onerror=()=>rej(new Error('เปิดวิดีโอนี้ไม่ได้ ลองไฟล์ .mp4 หรือ .mov'));
+  v.onloadedmetadata=()=>{const p=v.play();p&&p.then(()=>{v.pause();ok()}).catch(()=>setTimeout(ok,600))};v.src=url;v.load();setTimeout(()=>v.readyState>=1?ok():rej(new Error('โหลดวิดีโอไม่สำเร็จ')),12000)})}
+function seek(v,t){return new Promise(res=>{let d=false;const f=()=>{if(d)return;d=true;v.removeEventListener('seeked',f);res()};v.addEventListener('seeked',f);v.currentTime=t;setTimeout(f,2500)})}
+async function duration(v){if(isFinite(v.duration))return v.duration;await seek(v,1e7);const d=v.currentTime;await seek(v,0);return d}
+function grab(v,w=360){const c=document.createElement('canvas');const r=(v.videoHeight||16)/(v.videoWidth||9);c.width=w;c.height=Math.round(w*r);c.getContext('2d').drawImage(v,0,0,c.width,c.height);return c}
+const toJPEG=(c,q=.72)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
+function sig(v){const c=document.createElement('canvas');c.width=c.height=24;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(v,0,0,24,24);return g.getImageData(0,0,24,24).data}
+const diff=(a,b)=>{let s=0;for(let i=0;i<a.length;i+=4)s+=Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2]);return s/(a.length/4*3)};
+/* snap each AI cut time to the real cut by looking for the biggest frame change nearby */
+async function snapCuts(v,scenes,dur,onp){
+  for(let i=1;i<scenes.length;i++){const t=scenes[i].start;let best=t,bd=0,prev=null;
+    for(let x=Math.max(0,t-.36);x<=Math.min(dur,t+.36);x+=.06){await seek(v,x);const s=sig(v);if(prev){const d=diff(prev,s);if(d>bd){bd=d;best=x}}prev=s}
+    if(bd>22){try{await seek(v,best-.06);const p0=sig(v);for(let x=best-.045;x<best;x+=.015){await seek(v,x);if(diff(p0,sig(v))>bd*.5){best=x;break}}}catch{}
+      const lo=scenes[i-1].start+.2,hi=scenes[i].end-.2;if(best>lo&&best<hi){scenes[i].start=+best.toFixed(2);scenes[i-1].end=scenes[i].start}}
+    onp&&onp(i/scenes.length)}
+}
+
+/* ============ analysis ============ */
+function normScenes(a,dur){let sc=(a.scenes||[]).map(s=>({...s,start:num(s.start),end:num(s.end)})).filter(s=>s.end>s.start).sort((x,y)=>x.start-y.start);
+  if(!sc.length)throw new Error('AI แบ่งฉากไม่ได้ ลองวิเคราะห์ใหม่อีกครั้ง');
+  if(dur){sc.forEach(s=>{s.start=clamp(s.start,0,dur);s.end=clamp(s.end,0,dur)});sc=sc.filter(s=>s.end-s.start>.1);sc[sc.length-1].end=Math.max(sc[sc.length-1].end,Math.min(dur,sc[sc.length-1].end+.3))}
+  for(let i=1;i<sc.length;i++)sc[i-1].end=sc[i].start;
+  return sc.map(s=>({...s,tips:[].concat(s.tips||[]),must:[].concat(s.must||[]),take:null}))}
+const DEMO_SCENES=d=>{const n=4,L=Math.max(4,d||12)/n;const base=[
+  ['Hook: โชว์ปัญหา','Close-up','ระดับสายตา หน้าตรง','ตั้งนิ่ง','หน้าอยู่กลางเฟรม เว้นหัว 1 ฝ่ามือ','มองกล้อง ทำหน้าตกใจ แล้วยกมือชี้ขึ้นด้านบน','ริมหน้าต่าง ฉากหลังเรียบ','แสงธรรมชาติด้านหน้า','เคยเจอแบบนี้ไหม?','เปิดด้วยคำถามถึงปัญหา','เคยเป็นแบบนี้ไหมคะ ใช้เท่าไหร่ก็ไม่เห็นผล','เคยเป็นแบบนี้ไหม?'],
+  ['เปิดตัวสินค้า','Medium','ระดับอก','ดันกล้องเข้าช้าๆ','สินค้าอยู่กลางเฟรม ถือระดับคาง','ยกสินค้าเข้าเฟรมจากด้านล่าง หมุนโชว์ฉลาก','โต๊ะสีอ่อน','แสงนุ่มด้านข้าง','ตัวช่วยที่ตามหา','แนะนำสินค้าเป็นทางออก','จนมาเจอตัวนี้ค่ะ เปลี่ยนไปเลย','ตัวนี้เลย!'],
+  ['สาธิตการใช้','Extreme close-up','มุมกดลง 45 องศา','ตั้งนิ่ง','มือและสินค้าเต็มเฟรม','บีบ/เปิดสินค้า แล้วใช้ให้เห็นเนื้อสัมผัส','โต๊ะเดิม','แสงบนโต๊ะ ไม่มีเงามือ','ดูเนื้อสัมผัส','อธิบายจุดเด่น 1 ข้อ','เนื้อบางเบา ซึมไว ไม่เหนียวเลยค่ะ','ซึมไว ไม่เหนียว'],
+  ['ปิดการขาย','Medium close-up','ระดับสายตา','ตั้งนิ่ง','ตัวแบบชิดซ้าย สินค้าอยู่ขวา','ยิ้ม ชี้ลงด้านล่างที่ตะกร้า','ฉากเดิมกับฉากแรก','แสงธรรมชาติด้านหน้า','กดตะกร้าเลย','เรียกให้กดสั่งซื้อ','กดตะกร้าด้านล่างได้เลยนะคะ','กดตะกร้าเลย 👇']];
+  return base.map((b,i)=>({start:+(i*L).toFixed(2),end:+((i+1)*L).toFixed(2),name:b[0],shot:b[1],angle:b[2],move:b[3],framing:b[4],action:b[5],setting:b[6],light:b[7],text:b[8],speech_gist:b[9],my_speech:b[10],my_text:b[11],
+    transition:i<n-1?'ตัดตรง':'จบคลิป',tips:['ตั้งมือถือบนขาตั้ง ล็อกโฟกัสด้วยการกดค้างที่ตัวแบบ','ถ่ายเผื่อหัวท้ายอย่างละ 1 วินาที'],must:['ขนาดภาพ '+b[1],'การเคลื่อนกล้อง: '+b[3]]}))};
+
+async function analyze(p,file){
+  let a,dur=0,v=null;
+  if(file){busy('กำลังเปิดคลิปต้นฉบับ…');await DB.put('blobs',file,'ref:'+p.id);v=await loadVideo(await blobURL('ref:'+p.id));dur=await duration(v);p.refDur=dur}
+  if(S.demo){busy('โหมดสาธิต: สร้าง storyboard ตัวอย่าง…');await sleep(500);
+    a={title:p.name,summary:'ข้อมูลตัวอย่างสำหรับทดลองขั้นตอน ไม่ได้วิเคราะห์จากคลิปจริง',duration:dur||12,aspect:'9:16',pacing:'ตัดทุก 3 วินาที',hook:'เปิดด้วยคำถามถึงปัญหา',audio:'เสียงพูดสด มีเพลงคลอเบาๆ',text_style:'ตัวหนาสีขาวขอบดำ กลางจอค่อนล่าง',sub_pos:'bottom',why:['Hook ชัดใน 3 วินาทีแรก','เห็นสินค้าเร็ว'],scenes:DEMO_SCENES(dur)};p.demo=true}
+  else{let part;
+    if(file){busy('กำลังส่งคลิปให้ AI…',0);const f=await G.upload(file,'ref',x=>busy('กำลังส่งคลิปให้ AI…',x));part={fileData:{fileUri:f.uri,mimeType:f.mime}}}
+    else part={fileData:{fileUri:p.refUrl}};
+    busy('AI กำลังแกะคลิปทีละช็อต… (อาจใช้เวลา 1-2 นาที)');a=await G.video(part,P_ANALYZE(p.brief),file?5:0)}
+  p.scenes=normScenes(a,dur);delete a.scenes;p.info=a;p.sub={on:true,pos:['top','center','bottom'].includes(a.sub_pos)?a.sub_pos:'bottom',size:1,style:'outline',text:true};
+  if(v){if(!S.demo){busy('กำลังจับจังหวะตัดให้ตรงเฟรม…',0);try{await snapCuts(v,p.scenes,dur,x=>busy('กำลังจับจังหวะตัดให้ตรงเฟรม…',x))}catch{}}
+    busy('กำลังดึงภาพตัวอย่างแต่ละฉาก…',0);
+    for(let i=0;i<p.scenes.length;i++){const s=p.scenes[i],L=s.end-s.start;
+      for(const[k,t]of[['a',s.start+Math.min(.12,L*.2)],['m',s.start+L/2],['z',s.end-Math.min(.12,L*.2)]]){await seek(v,t);await DB.put('blobs',await toJPEG(grab(v)),`f${k}:${p.id}:${i}`)}
+      busy('กำลังดึงภาพตัวอย่างแต่ละฉาก…',(i+1)/p.scenes.length)}}
+  await saveP(p);
+}
+
+async function review(p,i){const s=p.scenes[i],t=s.take,key=`take:${p.id}:${i}`,L=s.end-s.start;
+  if(S.demo){await sleep(700);const ok=t.dur>=L*.8;t.status=ok?'pass':'retry';t.score=ok?88:52;t.summary=ok?'โหมดสาธิต: ตรวจเฉพาะความยาวคลิป':'โหมดสาธิต: คลิปสั้นกว่าต้นฉบับ';
+    t.checks=[{item:'ความยาว',ok,note:fmt(t.dur)+' จากเป้า '+fmt(L)}];t.fix=ok?[]:['ถ่ายให้ยาวอย่างน้อย '+fmt(L)];t.cues=s.my_speech?[{s:0,e:Math.min(t.dur,L),t:s.my_speech}]:[];t.in=0;t.out=Math.min(t.dur,L);return}
+  const blob=await DB.get('blobs',key);const parts=[];let hasRef=false;
+  for(const k of['a','m','z']){const f=await DB.get('blobs',`f${k}:${p.id}:${i}`);if(f){parts.push({inlineData:{mimeType:'image/jpeg',data:await b64(f)}});hasRef=true}}
+  busy(`กำลังส่ง Take ${t.n} ให้ผู้กำกับ AI…`,0);const f=await G.upload(blob,'take',x=>busy(`กำลังส่ง Take ${t.n} ให้ผู้กำกับ AI…`,x));
+  busy('ผู้กำกับ AI กำลังตรวจ take…');const r=await G.generate([...parts,{fileData:{fileUri:f.uri,mimeType:f.mime}},{text:P_REVIEW(s,hasRef)}]);
+  t.score=clamp(Math.round(num(r.score)),0,100);t.status=r.pass&&t.score>=70?'pass':'retry';t.summary=r.summary||'';t.checks=[].concat(r.checks||[]);t.fix=[].concat(r.fix||[]);
+  t.in=clamp(num(r.best_start),0,Math.max(0,t.dur-.2));t.out=clamp(Math.min(num(r.best_end,t.in+L),t.in+L),t.in+.2,t.dur);if(t.out-t.in<Math.min(L,t.dur)-.05)t.out=Math.min(t.dur,t.in+L);
+  t.cues=[].concat(r.transcript||[]).map(c=>({s:num(c.start),e:num(c.end),t:String(c.text||'').trim()})).filter(c=>c.t&&c.e>c.s)}
+
+async function setTake(p,i,blob){const s=p.scenes[i],key=`take:${p.id}:${i}`;
+  try{busy('กำลังบันทึก take…');dropURL(key);await DB.put('blobs',blob,key);const v=await loadVideo(await blobURL(key));const dur=await duration(v);
+    try{await seek(v,Math.min(dur/2,1));await DB.put('blobs',await toJPEG(grab(v,200)),`tt:${p.id}:${i}`);dropURL(`tt:${p.id}:${i}`)}catch{}
+    s.take={status:'checking',n:(s.take?.n||0)+1,dur,in:0,out:Math.min(dur,s.end-s.start),cues:[]};await saveP(p);
+    await runReview(p,i)}catch(e){busy(false);toast(e.message,true)} render()}
+async function runReview(p,i){const t=p.scenes[i].take;try{await review(p,i);delete t.error}catch(e){t.status='unchecked';t.error=e.message;toast(e.message,true)} await saveP(p);busy(false)}
+
+/* ============ views ============ */
+let view={name:'home'},P=null,openScene=-1;
+const app=$('#app');
+function nav(v){view=v;render();scrollTo(0,0)}
+async function render(){
+  $('#back').classList.toggle('hide',view.name==='home');$('#gear').classList.toggle('hide',view.name==='settings');
+  $('#tabs').classList.toggle('hide',view.name!=='project');stopStage();
+  ({home:vHome,settings:vSettings,create:vNew,project:vProject})[view.name]();
+}
+$('#back').onclick=()=>nav(view.name==='project'||view.name==='create'||view.name==='settings'?{name:'home'}:{name:'home'});
+$('#gear').onclick=()=>nav({name:'settings'});
+$$('#tabs button').forEach(b=>b.onclick=()=>{view.tab=b.dataset.tab;render();scrollTo(0,0)});
+
+async function vHome(){
+  $('#title').innerHTML='AI <b>Director</b>';
+  const ps=(await DB.all('projects')).sort((a,b)=>b.created-a.created);
+  app.innerHTML=`${!S.apiKey&&!S.demo?`<div class="card"><h2>เริ่มต้นใช้งาน</h2><p class="small mute" style="margin:0 0 10px">ใส่ Gemini API key ก่อน เพื่อให้ AI ดูคลิปและตรวจ take ได้ หรือเปิดโหมดสาธิตเพื่อลองขั้นตอนก่อน</p><button class="btn" data-a="settings">ไปหน้าตั้งค่า</button></div>`:''}
+  <button class="btn pri" data-a="new">＋ แกะคลิปใหม่</button>
+  <div class="eyebrow">โปรเจกต์ของฉัน</div>
+  ${ps.length?ps.map(p=>{const n=p.scenes.length,k=p.scenes.filter(s=>['pass','forced'].includes(s.take?.status)).length;
+    return`<button class="card scene" data-a="open" data-id="${p.id}" style="width:100%"><span class="hd"><span style="flex:1"><span class="slate">${n} ฉาก · ${fmt(p.scenes[n-1].end)}</span><span class="ti" style="display:block">${esc(p.name)}</span>
+    <span class="pill ${k===n?'ok':k?'wait':''}">ผ่านแล้ว ${k}/${n}</span> ${p.demo?'<span class="pill demo">ตัวอย่าง</span>':''}</span><span class="mute" style="font-size:22px">›</span></span></button>`}).join(''):'<div class="empty">ยังไม่มีโปรเจกต์<br>กด “แกะคลิปใหม่” แล้วส่งคลิปต้นฉบับมาได้เลย</div>'}`;
+}
+function vSettings(){
+  $('#title').textContent='ตั้งค่า';
+  app.innerHTML=`<div class="card"><h2>Gemini API</h2>
+   <label class="f"><span>API key (เก็บไว้ในเครื่องนี้เท่านั้น)</span><input type="password" id="k" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="วาง API key จาก Google AI Studio" value="${esc(S.apiKey)}"></label>
+   <label class="f"><span>โมเดล</span><select id="m">${S.model?`<option>${esc(S.model)}</option>`:'<option value="">กด “ตรวจ key” เพื่อโหลดรายชื่อโมเดล</option>'}</select></label>
+   <button class="btn pri" data-a="testkey">ตรวจ key และโหลดโมเดล</button>
+   <p class="small mute" style="margin:10px 0 0">รับ key ได้ที่ aistudio.google.com/apikey โมเดลตระกูล Pro แกะช็อตได้ละเอียดกว่า Flash แต่ช้ากว่าและใช้โควต้ามากกว่า</p></div>
+  <div class="card"><h2>โหมดสาธิต</h2><p class="small mute" style="margin:0 0 10px">ลองทุกขั้นตอนโดยไม่เรียก AI ระบบจะใช้ storyboard ตัวอย่างและตรวจ take แค่ความยาว</p>
+   <button class="btn" data-a="demo">${S.demo?'ปิดโหมดสาธิต':'เปิดโหมดสาธิต'}</button></div>
+  <div class="card"><h2>ติดตั้งบน iPhone</h2><p class="small mute" style="margin:0">เปิดหน้านี้ใน Safari → ปุ่มแชร์ → “เพิ่มไปยังหน้าจอโฮม” แอพจะเปิดเต็มจอและเก็บโปรเจกต์ไว้ในเครื่อง</p></div>`;
+  $('#k').onchange=e=>{S.apiKey=e.target.value.trim();saveS()};$('#m').onchange=e=>{S.model=e.target.value;saveS()};
+}
+function vNew(){
+  $('#title').textContent='แกะคลิปใหม่';
+  app.innerHTML=`<div class="card"><h2>1 · คลิปต้นฉบับ (Ref.)</h2>
+    <label class="f"><span>อัพโหลดไฟล์คลิป (แนะนำ ได้ภาพตัวอย่างทุกฉาก)</span><input type="file" id="rf" accept="video/*" style="padding:10px;width:100%"></label>
+    <label class="f"><span>หรือวางลิงก์ YouTube / Shorts</span><input type="url" id="ru" placeholder="https://youtube.com/shorts/…" inputmode="url"></label>
+    <p class="small mute" style="margin:0">TikTok และ Reels ไม่เปิดให้ AI ดึงคลิปจากลิงก์โดยตรง ให้บันทึกคลิปลงเครื่องก่อนแล้วอัพโหลดไฟล์</p></div>
+   <div class="card"><h2>2 · ของคุณจะถ่ายอะไร</h2>
+    <label class="f"><span>ชื่อโปรเจกต์</span><input type="text" id="pn" placeholder="เช่น รีวิวเซรั่ม ล็อตธันวา"></label>
+    <label class="f"><span>สินค้า จุดขาย และกลุ่มลูกค้า (AI จะเขียนบทของคุณลงในโครงเดียวกับต้นฉบับ)</span><textarea id="pb" placeholder="เช่น เซรั่มวิตามินซี 30ml ราคา 290 บาท จุดเด่น ซึมไว ไม่เหนียว เหมาะกับผิวมัน"></textarea></label></div>
+   <button class="btn pri" data-a="analyze">ให้ AI แกะคลิป</button>`;
+}
+const ST={pass:['ok','ผ่าน'],forced:['ok','ใช้ take นี้'],retry:['bad','ต้อง Take ใหม่'],checking:['wait','กำลังตรวจ'],unchecked:['wait','ยังไม่ได้ตรวจ']};
+const pill=s=>s.take?`<span class="pill ${ST[s.take.status][0]}">${ST[s.take.status][1]}${s.take.score!=null&&s.take.status!=='forced'?' · '+s.take.score:''}</span>`:'<span class="pill">ยังไม่ถ่าย</span>';
+
+async function vProject(){
+  const p=P;$('#title').textContent=p.name;view.tab=view.tab||'scenes';
+  $$('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===view.tab));
+  if(view.tab==='edit')return vEdit(p);
+  const a=p.info||{},thumbs=await Promise.all(p.scenes.map((_,i)=>blobURL(`fm:${p.id}:${i}`)));
+  const done=p.scenes.filter(s=>['pass','forced'].includes(s.take?.status)).length;
+  app.innerHTML=`<div class="card">${p.demo?'<span class="pill demo">ข้อมูลตัวอย่าง ไม่ได้วิเคราะห์จากคลิปจริง</span>':''}
+    <p style="margin:6px 0 8px">${esc(a.summary)}</p>
+    <dl class="spec"><div><dt>ความยาว</dt><dd>${fmt(p.scenes.at(-1).end)} · ${p.scenes.length} ฉาก</dd></div><div><dt>สัดส่วน</dt><dd>${esc(a.aspect||'9:16')}</dd></div>
+      <div style="grid-column:1/-1"><dt>Hook</dt><dd>${esc(a.hook)}</dd></div><div style="grid-column:1/-1"><dt>จังหวะตัดต่อ</dt><dd>${esc(a.pacing)}</dd></div>
+      <div style="grid-column:1/-1"><dt>เสียง</dt><dd>${esc(a.audio)}</dd></div><div style="grid-column:1/-1"><dt>ข้อความบนจอ</dt><dd>${esc(a.text_style)}</dd></div></dl>
+    ${(a.why||[]).length?`<ul class="tick">${a.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}</div>
+   <div class="eyebrow">Storyboard · ผ่านแล้ว ${done}/${p.scenes.length}</div>
+   ${p.scenes.map((s,i)=>`<div class="card scene" id="sc${i}"><button class="hd" data-a="toggle" data-i="${i}">
+      <span class="thumb" style="${thumbs[i]?`background-image:url(${thumbs[i]})`:''}"></span>
+      <span style="flex:1;min-width:0"><span class="slate">ฉาก ${String(i+1).padStart(2,'0')} · ${tc(s.start)}–${tc(s.end)}</span>
+      <span class="ti">${esc(s.name||s.action)}</span>${pill(s)} <span class="pill">${fmt(s.end-s.start)}</span></span><span class="mute" style="font-size:20px">${openScene===i?'⌄':'›'}</span></button>
+      ${openScene===i?sceneBody(p,s,i):''}</div>`).join('')}
+   <button class="btn ghost" data-a="delproj" style="color:var(--rec);margin-top:18px">ลบโปรเจกต์นี้</button>`;
+  if(openScene>=0)wireScene(p,openScene);
+}
+function sceneBody(p,s,i){const t=s.take,L=s.end-s.start;
+  const yt=p.refUrl&&(p.refUrl.match(/(?:v=|shorts\/|youtu\.be\/|embed\/)([\w-]{11})/)||[])[1];
+  return`<div class="bd">
+   <div class="ref">${p.refUrl?(yt?`<iframe src="https://www.youtube.com/embed/${yt}?start=${Math.floor(s.start)}&end=${Math.ceil(s.end)}&playsinline=1&rel=0" allow="autoplay; encrypted-media" allowfullscreen></iframe>`:'')
+      :`<video id="refv" muted playsinline loop preload="metadata"></video>`}<span class="tag">ตัวอย่างจากต้นฉบับ</span></div>
+   ${p.refUrl?'':`<div class="row" style="margin-bottom:10px"><button class="btn" data-a="refplay">▶ เล่นวนฉากนี้</button><button class="btn" data-a="refsound">🔇 เปิดเสียง</button></div>`}
+   <dl class="spec"><div><dt>ขนาดภาพ</dt><dd>${esc(s.shot)}</dd></div><div><dt>มุมกล้อง</dt><dd>${esc(s.angle)}</dd></div>
+    <div><dt>การเคลื่อนกล้อง</dt><dd>${esc(s.move)}</dd></div><div><dt>ความยาวที่ต้องได้</dt><dd class="mono">${fmt(L)}</dd></div>
+    <div style="grid-column:1/-1"><dt>การจัดเฟรม</dt><dd>${esc(s.framing)}</dd></div>
+    <div style="grid-column:1/-1"><dt>แอ็กชัน</dt><dd>${esc(s.action)}</dd></div>
+    <div><dt>สถานที่ / พร็อพ</dt><dd>${esc(s.setting)}</dd></div><div><dt>แสง</dt><dd>${esc(s.light)}</dd></div>
+    <div style="grid-column:1/-1"><dt>ต่อไปฉากถัดไป</dt><dd>${esc(s.transition)}</dd></div></dl>
+   ${s.speech_gist||s.text?`<p class="small mute" style="margin:8px 0">ต้นฉบับ: ${esc([s.speech_gist&&'พูด — '+s.speech_gist,s.text&&'ข้อความ — '+s.text].filter(Boolean).join(' · '))}</p>`:''}
+   <label class="f"><span>บทพูดของคุณ</span><textarea data-f="my_speech">${esc(s.my_speech)}</textarea></label>
+   <label class="f"><span>ข้อความบนจอของคุณ</span><input type="text" data-f="my_text" value="${esc(s.my_text)}"></label>
+   ${s.tips.length?`<div class="small mute">วิธีถ่าย</div><ul class="tick">${s.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+   ${s.must.length?`<div class="small mute">ต้องเหมือนต้นฉบับ</div><ul class="tick">${s.must.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+   ${t?`<div class="verdict ${t.status==='pass'||t.status==='forced'?'ok':t.status==='retry'?'bad':''}">
+      <div class="row" style="align-items:center"><span class="big">${t.status==='pass'?'✓ ผ่าน ใช้ take นี้ได้':t.status==='forced'?'✓ เลือกใช้ take นี้':t.status==='retry'?'✕ ต้องถ่าย Take '+(t.n+1):t.status==='checking'?'กำลังตรวจ…':'ยังไม่ได้ตรวจ'}</span>
+       <span class="sc" style="flex:none;text-align:right">TAKE ${t.n}${t.score!=null?' · '+t.score+'/100':''}</span></div>
+      <p class="small" style="margin:6px 0">${esc(t.error||t.summary||'')} <span class="mute">ความยาว take ${fmt(t.dur)}</span></p>
+      ${(t.checks||[]).length?`<ul class="tick res">${t.checks.map(c=>`<li class="${c.ok?'y':'n'}"><b>${esc(c.item)}</b> ${esc(c.note)}</li>`).join('')}</ul>`:''}
+      ${(t.fix||[]).length?`<div class="small" style="color:var(--warn);font-weight:700;margin-top:6px">แก้ใน take ถัดไป</div><ul class="tick">${t.fix.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+      <div class="row" style="margin-top:8px">${t.status==='unchecked'?'<button class="btn" data-a="recheck">ตรวจอีกครั้ง</button>':''}${t.status==='retry'||t.status==='unchecked'?'<button class="btn" data-a="force">ใช้ take นี้เลย</button>':''}<button class="btn" data-a="viewtake">ดู take</button></div></div>`:''}
+   <button class="btn rec" data-a="shoot" style="margin-top:6px">● ถ่ายด้วยกล้อง iPhone${t?' (Take '+(t.n+1)+')':''}</button>
+   <div class="row" style="margin-top:8px"><button class="btn" data-a="ghost">กล้องซ้อนเงาต้นฉบับ</button><button class="btn" data-a="lib">เลือกจากคลังภาพ</button></div>
+  </div>`}
+async function wireScene(p,i){const s=p.scenes[i],v=$('#refv');
+  if(v){v.src=await blobURL('ref:'+p.id);v.poster=await blobURL(`fa:${p.id}:${i}`)||'';const go=()=>{try{v.currentTime=s.start}catch{}};v.onloadedmetadata=go;
+    v.ontimeupdate=()=>{if(v.currentTime>=s.end-.03||v.currentTime<s.start-.2)go()}}
+  $$(`#sc${i} [data-f]`).forEach(el=>el.onchange=()=>{s[el.dataset.f]=el.value;saveP(p)});
+}
+
+/* ============ edit tab ============ */
+const DIM={'9:16':[720,1280],'1:1':[1080,1080],'4:5':[864,1080],'16:9':[1280,720]};
+let stage={run:false,stop:null,out:null};
+function stopStage(){if(stage.stop)stage.stop()}
+const clipsOf=p=>p.scenes.map((s,i)=>({i,s,t:s.take})).filter(c=>c.t&&c.t.out>c.t.in);
+async function vEdit(p){
+  const cl=clipsOf(p),n=p.scenes.length,ok=p.scenes.filter(s=>['pass','forced'].includes(s.take?.status)).length,[W,H]=DIM[p.info?.aspect]||DIM['9:16'];
+  const total=cl.reduce((a,c)=>a+c.t.out-c.t.in,0),sb=p.sub;
+  app.innerHTML=`<div class="card"><h2>สถานะการถ่าย</h2>
+    <p style="margin:0 0 6px">${ok===n?'<span class="pill ok">ครบทุกฉาก พร้อมตัดต่อ</span>':`<span class="pill wait">ผ่านแล้ว ${ok}/${n} ฉาก</span>`} <span class="small mute">ยาวรวม ${fmt(total)} · ต้นฉบับ ${fmt(p.scenes.at(-1).end)}</span></p>
+    ${ok<n?`<p class="small mute" style="margin:0">ฉากที่ยังไม่มี take จะถูกข้าม ฉากที่ยังไม่ผ่านจะใช้ take ล่าสุด</p>`:''}</div>
+   ${cl.length?`<canvas id="stage" width="${W}" height="${H}"></canvas><div class="bar"><i id="pg"></i></div>
+   <div class="row"><button class="btn" data-a="preview">▶ ดูตัวอย่าง</button><button class="btn pri" data-a="export">ส่งออกวิดีโอ</button></div>
+   <button class="btn hide" data-a="stopstage" style="margin-top:8px">■ หยุด</button>
+   <div id="outbox"></div>
+   <div class="eyebrow">จุดตัดของแต่ละฉาก (วินาทีใน take)</div>
+   <div class="card">${cl.map(c=>`<div class="tl"><span class="slate">${String(c.i+1).padStart(2,'0')}</span><span class="small" style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.s.name||'')}<br><span class="mute mono">${fmt(c.t.out-c.t.in)} / เป้า ${fmt(c.s.end-c.s.start)}</span></span>
+      <input type="number" step="0.1" min="0" inputmode="decimal" data-io="in" data-i="${c.i}" value="${c.t.in.toFixed(1)}" aria-label="เริ่ม"><input type="number" step="0.1" min="0" inputmode="decimal" data-io="out" data-i="${c.i}" value="${c.t.out.toFixed(1)}" aria-label="จบ"></div>`).join('')}</div>
+   <div class="eyebrow">Sub และข้อความบนจอ</div>
+   <div class="card"><div class="row"><label class="f"><span>Sub เสียงพูด</span><select data-sb="on"><option value="1" ${sb.on?'selected':''}>แสดง</option><option value="" ${sb.on?'':'selected'}>ไม่แสดง</option></select></label>
+     <label class="f"><span>ข้อความบนจอ</span><select data-sb="text"><option value="1" ${sb.text?'selected':''}>แสดง</option><option value="" ${sb.text?'':'selected'}>ไม่แสดง</option></select></label></div>
+    <div class="row"><label class="f"><span>ตำแหน่ง Sub</span><select data-sb="pos">${[['bottom','ล่าง'],['center','กลาง'],['top','บน']].map(o=>`<option value="${o[0]}" ${sb.pos===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+     <label class="f"><span>สไตล์</span><select data-sb="style">${[['outline','ขาวขอบดำ'],['yellow','เหลืองขอบดำ'],['box','กล่องดำ']].map(o=>`<option value="${o[0]}" ${sb.style===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label>
+     <label class="f"><span>ขนาด</span><select data-sb="size">${[[.8,'เล็ก'],[1,'กลาง'],[1.25,'ใหญ่']].map(o=>`<option value="${o[0]}" ${+sb.size===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select></label></div>
+    ${cl.map(c=>`<details><summary>ฉาก ${c.i+1} · ${c.t.cues.length} บรรทัด</summary>
+      ${c.t.cues.map((q,k)=>`<div class="cue"><span>${q.s.toFixed(1)}–${q.e.toFixed(1)}</span><input type="text" data-cue="${c.i}:${k}" value="${esc(q.t)}"></div>`).join('')||'<p class="small mute">ไม่มีเสียงพูดในฉากนี้</p>'}
+      <button class="btn ghost small" data-a="addcue" data-i="${c.i}" style="min-height:40px">＋ เพิ่มบรรทัด Sub</button></details>`).join('')}</div>
+   <div class="row"><button class="btn" data-a="srt">ไฟล์ Sub (.srt)</button><button class="btn" data-a="plan">แผนตัดต่อ (.txt)</button></div>`
+   :'<div class="empty">ยังไม่มี take ให้ตัดต่อ<br>ไปที่แท็บ “ฉาก & ถ่าย” แล้วถ่ายอย่างน้อย 1 ฉาก</div>'}`;
+  $$('[data-io]').forEach(el=>el.onchange=()=>{const t=p.scenes[+el.dataset.i].take;let v=clamp(num(el.value),0,t.dur);
+    if(el.dataset.io==='in')t.in=Math.min(v,t.out-.2);else t.out=Math.max(v,t.in+.2);saveP(p);render()});
+  $$('[data-sb]').forEach(el=>el.onchange=()=>{const k=el.dataset.sb;p.sub[k]=k==='size'?+el.value:(k==='on'||k==='text')?!!el.value:el.value;saveP(p);paintStill(p)});
+  $$('[data-cue]').forEach(el=>el.onchange=()=>{const[i,k]=el.dataset.cue.split(':');const c=p.scenes[i].take.cues;if(el.value.trim())c[k].t=el.value.trim();else c.splice(k,1);saveP(p)});
+  if(cl.length){await Promise.all(cl.map(c=>blobURL(`take:${p.id}:${c.i}`)));paintStill(p)}
+  if(stage.out)showOut();
+}
+/* ---- drawing ---- */
+const FONT='-apple-system,"Sukhumvit Set","Thonburi","Noto Sans Thai",system-ui,sans-serif';
+function wrap(g,text,maxW){let words;try{words=[...new Intl.Segmenter('th',{granularity:'word'}).segment(text)].map(x=>x.segment)}catch{words=[...text]}
+  const lines=[];let cur='';for(const w of words){if(w==='\n'){lines.push(cur);cur='';continue}if(cur&&g.measureText(cur+w).width>maxW){lines.push(cur.trim());cur=w.trimStart()}else cur+=w}
+  if(cur.trim())lines.push(cur.trim());return lines}
+function drawText(g,W,H,text,yFrac,size,style){if(!text)return;g.font=`800 ${size}px ${FONT}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  const lines=wrap(g,text,W*.86),lh=size*1.32,y0=H*yFrac-(lines.length-1)*lh/2;
+  lines.forEach((ln,k)=>{const y=y0+k*lh;
+    if(style==='box'){const w=g.measureText(ln).width+size*.7;g.fillStyle='rgba(0,0,0,.72)';g.beginPath();g.roundRect?g.roundRect(W/2-w/2,y-lh/2,w,lh,size*.22):g.rect(W/2-w/2,y-lh/2,w,lh);g.fill()}
+    else{g.strokeStyle='#000';g.lineWidth=size*.24;g.strokeText(ln,W/2,y)}
+    g.fillStyle=style==='yellow'?'#ffe14d':'#fff';g.fillText(ln,W/2,y)})}
+function drawFrame(g,W,H,v,clip,sub){g.fillStyle='#000';g.fillRect(0,0,W,H);
+  const vw=v.videoWidth,vh=v.videoHeight;if(vw&&vh){const k=Math.max(W/vw,H/vh),dw=vw*k,dh=vh*k;g.drawImage(v,(W-dw)/2,(H-dh)/2,dw,dh)}
+  const base=W*.058;
+  if(sub.text&&clip.s.my_text)drawText(g,W,H,clip.s.my_text,sub.on&&sub.pos==='top'?.3:.16,base*1.1,'outline');
+  if(sub.on){const t=v.currentTime,q=clip.t.cues.find(c=>t>=c.s&&t<c.e);if(q)drawText(g,W,H,q.t,{top:.14,center:.5,bottom:.78}[sub.pos],base*sub.size,sub.style)}}
+async function paintStill(p){const cv=$('#stage');if(!cv||stage.run)return;const c=clipsOf(p)[0];if(!c)return;
+  try{const v=await loadVideo(await blobURL(`take:${p.id}:${c.i}`));const q=c.t.cues[0];await seek(v,q?clamp((q.s+q.e)/2,c.t.in,c.t.out):c.t.in+.1);drawFrame(cv.getContext('2d'),cv.width,cv.height,v,c,p.sub)}catch{}}
+/* ---- playback / export ---- */
+const REC_TYPES=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+const recType=()=>window.MediaRecorder?REC_TYPES.find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch{return false}})||'':null;
+function runStage(p,record){ // called directly from a tap so iOS lets the videos and audio start
+  const clips=clipsOf(p),cv=$('#stage'),g=cv.getContext('2d'),W=cv.width,H=cv.height;
+  if(record&&recType()===null){toast('เบราว์เซอร์นี้ส่งออกวิดีโอไม่ได้ ใช้ไฟล์ .srt และแผนตัดต่อแทน',true);return}
+  const AC=new(window.AudioContext||window.webkitAudioContext)();AC.resume();
+  const dest=AC.createMediaStreamDestination(),vids=[0,1].map(()=>{const v=document.createElement('video');v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';
+    try{const n=AC.createMediaElementSource(v);n.connect(dest);n.connect(AC.destination)}catch{} return v});
+  vids.forEach((v,k)=>{const u=urls.get(`take:${p.id}:${(clips[k]||clips[0]).i}`);if(u){v.src=u;const pr=v.play();pr&&pr.then(()=>v.pause()).catch(()=>{})}}); // unlock inside the tap
+  let cancelled=false,warned=false;stage.run=true;stage.stop=()=>{cancelled=true};
+  $$('[data-a=preview],[data-a=export]').forEach(b=>b.disabled=true);$('[data-a=stopstage]').classList.remove('hide');
+  const total=clips.reduce((a,c)=>a+c.t.out-c.t.in,0);
+  (async()=>{let rec=null,chunks=[];
+    try{const srcs=await Promise.all(clips.map(c=>blobURL(`take:${p.id}:${c.i}`)));
+      const prep=(v,k)=>new Promise((res,rej)=>{v.onloadedmetadata=async()=>{await seek(v,clips[k].t.in);res()};v.onerror=()=>rej(new Error('เปิด take ฉาก '+(clips[k].i+1)+' ไม่ได้'));v.src=srcs[k];v.load()});
+      await prep(vids[0],0);drawFrame(g,W,H,vids[0],clips[0],p.sub);
+      if(record){const st=cv.captureStream(30);dest.stream.getAudioTracks().forEach(t=>st.addTrack(t));const type=recType();
+        rec=new MediaRecorder(st,{...(type?{mimeType:type}:{}),videoBitsPerSecond:7e6,audioBitsPerSecond:128e3});rec.ondataavailable=e=>e.data.size&&chunks.push(e.data)}
+      let elapsed=0;
+      for(let k=0;k<clips.length&&!cancelled;k++){const v=vids[k%2],c=clips[k],next=k+1<clips.length?prep(vids[(k+1)%2],k+1):null;
+        const at=v.currentTime;let live=!rec;
+        try{await v.play()}catch(e){v.muted=true;await v.play();if(!warned){warned=true;toast('เครื่องนี้ไม่ยอมให้เล่นเสียง วิดีโอรอบนี้จะไม่มีเสียง ลองแตะปุ่มอีกครั้ง',true)}}
+        await new Promise(res=>{const step=()=>{drawFrame(g,W,H,v,c,p.sub);
+          if(!live&&v.currentTime>at+.004){live=true;rec.state==='inactive'?rec.start():rec.state==='paused'&&rec.resume()}$('#pg')&&($('#pg').style.width=clamp((elapsed+v.currentTime-c.t.in)/total*100,0,100)+'%');
+          if(cancelled||v.ended||v.currentTime>=c.t.out-.012)return res();requestAnimationFrame(step)};step()});
+        if(rec&&rec.state==='recording'&&next)try{rec.pause()}catch{} v.pause();elapsed+=c.t.out-c.t.in;if(next)await next}
+      if(rec&&rec.state!=='inactive'){await sleep(60);const done=new Promise(r=>rec.onstop=r);rec.stop();await done;
+        if(!cancelled&&chunks.length){const type=(rec.mimeType||recType()||'video/mp4').split(';')[0];stage.out={blob:new Blob(chunks,{type}),ext:/mp4/.test(type)?'mp4':'webm'};toast('ส่งออกเสร็จแล้ว')}}
+    }catch(e){try{rec&&rec.state!=='inactive'&&rec.stop()}catch{} toast(e.message||'เล่นวิดีโอไม่สำเร็จ',true)}
+    vids.forEach(v=>{v.pause();v.removeAttribute('src');v.load()});try{AC.close()}catch{}
+    stage.run=false;stage.stop=null;if(view.name==='project'&&view.tab==='edit'){$$('[data-a=preview],[data-a=export]').forEach(b=>b.disabled=false);$('[data-a=stopstage]')?.classList.add('hide');showOut()}
+  })();
+}
+function showOut(){const o=stage.out,box=$('#outbox');if(!o||!box)return;o.url=o.url||URL.createObjectURL(o.blob);
+  box.innerHTML=`<div class="eyebrow">วิดีโอที่ส่งออก · ${(o.blob.size/1048576).toFixed(1)} MB</div><video class="out" src="${o.url}" controls playsinline></video>
+   <div class="row" style="margin-bottom:12px"><button class="btn pri" data-a="share">บันทึก / แชร์</button><a class="btn" href="${o.url}" download="${esc(P.name)}.${o.ext}">ดาวน์โหลด</a></div>`}
+function timeline(p){let T=0;const out=[];for(const c of clipsOf(p)){for(const q of c.t.cues){const s=Math.max(q.s,c.t.in),e=Math.min(q.e,c.t.out);if(e>s)out.push({s:T+s-c.t.in,e:T+e-c.t.in,t:q.t})}T+=c.t.out-c.t.in}return out}
+const srtT=s=>{const ms=Math.round(s*1000),h=Math.floor(ms/36e5),m=Math.floor(ms%36e5/6e4),x=Math.floor(ms%6e4/1e3);return[h,m,x].map(n=>String(n).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0')};
+function saveText(name,text){const u=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+
+/* ============ ghost camera ============ */
+async function ghostCam(p,i){const s=p.scenes[i],L=s.end-s.start,ghost=await blobURL(`fa:${p.id}:${i}`);
+  if(!navigator.mediaDevices?.getUserMedia||recType()===null){toast('เครื่องนี้ใช้กล้องซ้อนเงาไม่ได้ ใช้ “ถ่ายด้วยกล้อง iPhone” แทน',true);return}
+  const el=document.createElement('div');el.className='cam';
+  el.innerHTML=`<video autoplay muted playsinline></video>${ghost?`<img class="ghost" src="${ghost}" alt="">`:''}
+   <div class="hud"><span style="color:var(--amber)">ฉาก ${String(i+1).padStart(2,'0')} · ${esc(s.shot||'')}</span><span id="tm">0.0 / ${L.toFixed(1)}</span></div><div class="count hide"></div>
+   <div class="ctl">${ghost?'<input type="range" min="0" max="80" value="35" aria-label="ความเข้มเงาต้นฉบับ">':''}
+    <div class="row" style="align-items:center;margin-top:10px"><button class="btn ghost" data-c="close" style="color:#fff">ปิด</button><button class="shut" data-c="rec" aria-label="อัด"><i></i></button><button class="btn ghost" data-c="flip" style="color:#fff">สลับกล้อง</button></div></div>`;
+  document.body.append(el);
+  const v=$('video',el),tm=$('#tm',el),cnt=$('.count',el);let stream,rec,chunks=[],facing='environment',t0=0,raf=0,recording=false;
+  const start=async()=>{stream&&stream.getTracks().forEach(t=>t.stop());
+    stream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:facing},width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30}}});v.srcObject=stream;v.style.transform=facing==='user'?'scaleX(-1)':''};
+  const close=()=>{cancelAnimationFrame(raf);stream&&stream.getTracks().forEach(t=>t.stop());el.remove()};
+  try{await start()}catch(e){close();toast('เปิดกล้องไม่ได้ อนุญาตกล้องและไมค์ใน Safari แล้วลองใหม่',true);return}
+  const rng=$('input[type=range]',el);if(rng)rng.oninput=()=>$('.ghost',el).style.opacity=rng.value/100;
+  const tick=()=>{const t=(performance.now()-t0)/1000;tm.textContent=t.toFixed(1)+' / '+L.toFixed(1);tm.style.color=t>=L?'var(--ok)':'#fff';raf=requestAnimationFrame(tick)};
+  el.onclick=async e=>{const c=e.target.closest('[data-c]')?.dataset.c;if(!c)return;
+    if(c==='close'&&!recording)close();
+    if(c==='flip'&&!recording){facing=facing==='user'?'environment':'user';try{await start()}catch{toast('สลับกล้องไม่ได้',true)}}
+    if(c==='rec'){if(!recording){recording=true;$('.shut',el).classList.add('on');cnt.classList.remove('hide');for(let n=3;n>0;n--){cnt.textContent=n;await sleep(1000)}cnt.classList.add('hide');
+        const type=recType();chunks=[];rec=new MediaRecorder(stream,{...(type?{mimeType:type}:{}),videoBitsPerSecond:10e6});rec.ondataavailable=e=>e.data.size&&chunks.push(e.data);rec.start();t0=performance.now();tick()}
+      else if(rec&&rec.state==='recording'){const done=new Promise(r=>rec.onstop=r);rec.stop();await done;const blob=new Blob(chunks,{type:(rec.mimeType||'video/mp4').split(';')[0]});close();setTake(p,i,blob)}}}
+}
+
+/* ============ actions ============ */
+let pickI=-1;
+for(const id of['pickCam','pickLib'])$('#'+id).onchange=e=>{const f=e.target.files[0];e.target.value='';if(f&&P&&pickI>=0)setTake(P,pickI,f)};
+document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]');if(!el)return;const a=el.dataset.a,p=P,i=el.dataset.i!=null?+el.dataset.i:openScene;
+  try{
+  if(a==='settings')nav({name:'settings'});
+  else if(a==='new'){if(!S.demo&&(!S.apiKey||!S.model)){toast('ใส่ API key และเลือกโมเดลในหน้าตั้งค่าก่อน',true);return nav({name:'settings'})}nav({name:'create'})}
+  else if(a==='open'){P=await DB.get('projects',el.dataset.id);openScene=-1;stage.out=null;nav({name:'project',tab:'scenes'})}
+  else if(a==='demo'){S.demo=!S.demo;saveS();render()}
+  else if(a==='testkey'){S.apiKey=$('#k').value.trim();saveS();if(!S.apiKey)return toast('วาง API key ก่อน',true);busy('กำลังตรวจ key…');
+    try{const list=await G.models();if(!list.length)throw new Error('key นี้ไม่มีโมเดลที่ใช้ได้');if(!list.includes(S.model))S.model=G.pickDefault(list);saveS();
+      $('#m').innerHTML=list.map(n=>`<option ${n===S.model?'selected':''}>${esc(n)}</option>`).join('');toast('key ใช้ได้ เลือกโมเดล '+S.model)}finally{busy(false)}}
+  else if(a==='analyze'){const file=$('#rf').files[0],url=$('#ru').value.trim();
+    if(!file&&!url)return toast('อัพโหลดคลิปหรือวางลิงก์ YouTube ก่อน',true);
+    if(!file&&!/youtu\.?be/.test(url))return toast('ลิงก์รองรับเฉพาะ YouTube สำหรับ TikTok/Reels ให้บันทึกคลิปแล้วอัพโหลดไฟล์',true);
+    if(!file&&S.demo)return toast('โหมดสาธิตต้องอัพโหลดไฟล์คลิป',true);
+    const np={id:uid(),created:Date.now(),name:$('#pn').value.trim()||'คลิป '+new Date().toLocaleDateString('th-TH'),brief:$('#pb').value.trim(),refUrl:file?'':url,scenes:[]};
+    try{await analyze(np,file);P=np;openScene=0;stage.out=null;nav({name:'project',tab:'scenes'})}finally{busy(false)}}
+  else if(a==='toggle'){openScene=openScene===i?-1:i;await render();if(openScene>=0)$('#sc'+i)?.scrollIntoView({block:'start',behavior:'smooth'})}
+  else if(a==='refplay'){const v=$('#refv');if(v.paused){v.play();el.textContent='❚❚ หยุด'}else{v.pause();el.textContent='▶ เล่นวนฉากนี้'}}
+  else if(a==='refsound'){const v=$('#refv');v.muted=!v.muted;el.textContent=v.muted?'🔇 เปิดเสียง':'🔊 ปิดเสียง'}
+  else if(a==='shoot'){pickI=i;$('#pickCam').click()}
+  else if(a==='lib'){pickI=i;$('#pickLib').click()}
+  else if(a==='ghost')ghostCam(p,i);
+  else if(a==='force'){p.scenes[i].take.status='forced';await saveP(p);render()}
+  else if(a==='recheck'){p.scenes[i].take.status='checking';await runReview(p,i);render()}
+  else if(a==='viewtake'){const u=await blobURL(`take:${p.id}:${i}`);const d=document.createElement('div');d.className='busy';d.innerHTML=`<div class="box"><video src="${u}" controls playsinline autoplay style="width:100%;max-height:70vh;border-radius:12px;background:#000"></video><button class="btn" style="margin-top:12px">ปิด</button></div>`;d.querySelector('button').onclick=()=>d.remove();document.body.append(d)}
+  else if(a==='delproj'){if(el.dataset.sure){for(const k of await DB.keys('blobs'))if(String(k).split(':')[1]===p.id){dropURL(k);await DB.del('blobs',k)}await DB.del('projects',p.id);P=null;nav({name:'home'})}else{el.dataset.sure=1;el.textContent='แตะอีกครั้งเพื่อยืนยันการลบ (กู้คืนไม่ได้)'}}
+  else if(a==='preview')runStage(p,false);
+  else if(a==='export')runStage(p,true);
+  else if(a==='stopstage')stopStage();
+  else if(a==='addcue'){const t=p.scenes[i].take;t.cues.push({s:t.in,e:t.out,t:p.scenes[i].my_speech||'ข้อความ'});await saveP(p);render()}
+  else if(a==='srt'){const c=timeline(p);if(!c.length)return toast('ยังไม่มี Sub ให้ส่งออก',true);saveText(p.name+'.srt',c.map((q,k)=>`${k+1}\n${srtT(q.s)} --> ${srtT(q.e)}\n${q.t}\n`).join('\n'))}
+  else if(a==='plan'){let T=0;saveText(p.name+' - แผนตัดต่อ.txt',clipsOf(p).map(c=>{const d=c.t.out-c.t.in,l=`ฉาก ${c.i+1} ${c.s.name||''}\n  วางที่ ${tc(T)} ยาว ${d.toFixed(1)} วิ | ตัด take ช่วง ${c.t.in.toFixed(1)}-${c.t.out.toFixed(1)} วิ\n  ข้อความบนจอ: ${c.s.my_text||'-'}\n  เชื่อมฉากถัดไป: ${c.s.transition||'ตัดตรง'}\n`;T+=d;return l}).join('\n'))}
+  else if(a==='share'){const o=stage.out,f=new File([o.blob],p.name+'.'+o.ext,{type:o.blob.type});
+    if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f]}).catch(()=>{});else toast('เครื่องนี้แชร์ไฟล์ไม่ได้ ใช้ปุ่มดาวน์โหลดแทน')}
+  }catch(err){console.error(err);busy(false);toast(err.message||String(err),true)}
+});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+navigator.storage?.persist?.().catch?.(()=>{});
+render();
+</script>
+</body>
+</html>

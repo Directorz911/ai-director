@@ -1,0 +1,16 @@
+{
+  "name": "AI Director",
+  "short_name": "AI Director",
+  "description": "แกะคลิปต้นฉบับเป็น storyboard ถ่ายตามทีละฉาก ตรวจ take ตัดต่อ และใส่ sub",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0c0d10",
+  "theme_color": "#0c0d10",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
