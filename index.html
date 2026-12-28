@@ -142,7 +142,7 @@ const DB=(()=>{let p;
   const tx=async(st,mode,fn)=>{const db=await open();return new Promise((res,rej)=>{const t=db.transaction(st,mode);const q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=t.onabort=()=>rej(t.error)})};
   return{get:(s,k)=>tx(s,'readonly',o=>o.get(k)),put:(s,v,k)=>tx(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)),
     del:(s,k)=>tx(s,'readwrite',o=>o.delete(k)),all:s=>tx(s,'readonly',o=>o.getAll()),keys:s=>tx(s,'readonly',o=>o.getAllKeys())}})();
-const S=Object.assign({apiKey:'',model:'',demo:false},(()=>{try{return JSON.parse(localStorage.getItem('aid.settings')||'{}')}catch{return{}}})());
+const S=Object.assign({apiKey:'',model:'',models:[],demo:false},(()=>{try{return JSON.parse(localStorage.getItem('aid.settings')||'{}')}catch{return{}}})());
 const saveS=()=>{try{localStorage.setItem('aid.settings',JSON.stringify(S))}catch{}};
 const urls=new Map();
 async function blobURL(key){if(urls.has(key))return urls.get(key);const b=await DB.get('blobs',key);if(!b)return null;const u=URL.createObjectURL(b);urls.set(key,u);return u}
@@ -156,11 +156,13 @@ const G={base:'https://generativelanguage.googleapis.com',
     if(status===400&&/API key/i.test(m))return'API key ไม่ถูกต้อง ตรวจในหน้าตั้งค่า';
     if(status===403)return'API key นี้ไม่มีสิทธิ์ใช้งาน ('+m.slice(0,120)+')';
     if(status===404)return'ไม่พบโมเดลนี้ เลือกโมเดลอื่นในหน้าตั้งค่า';
-    if(status===429)return'ใช้โควต้า Gemini เกินกำหนด รอสักครู่แล้วลองใหม่ หรือเปลี่ยนโมเดล';
+    if(status===429){const model=(m.match(/model:\s*([\w.\-]+)/)||[])[1]||S.model,wait=(m.match(/retry in ([\d.]+)s/i)||[])[1];
+      if(/limit:\s*0\b/.test(m))return'โมเดล '+model+' ใช้กับ key แบบฟรีไม่ได้ (โควต้าเป็น 0) เลือกโมเดลอื่นในหน้าตั้งค่า หรือเปิด Billing ใน Google AI Studio';
+      return'โควต้า Gemini ของโมเดล '+model+' เต็ม'+(wait?' ลองใหม่ได้ในอีก '+Math.ceil(wait)+' วินาที':' รอสักครู่แล้วลองใหม่')+' หรือเปลี่ยนโมเดลในหน้าตั้งค่า'}
     if(status>=500)return'เซิร์ฟเวอร์ Gemini ขัดข้องชั่วคราว ลองใหม่อีกครั้ง';
     return'Gemini ตอบกลับผิดพลาด '+status+': '+m.slice(0,200)},
   async json(url,opt={}){let r;try{r=await fetch(url,{...opt,headers:{...this.hdr(),...(opt.headers||{})}})}catch(e){throw new Error('เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต')}
-    const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}} if(!r.ok){const e=new Error(this.err(r.status,j));e.status=r.status;throw e} return j},
+    const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}} if(!r.ok){const e=new Error(this.err(r.status,j));e.status=r.status;e.raw=j?.error?.message||'';throw e} return j},
   async models(){const j=await this.json(this.base+'/v1beta/models?pageSize=200');
     return(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')&&/gemini/.test(m.name)&&!/image|tts|embed|live|audio|robot|computer/i.test(m.name))
       .map(m=>m.name.replace(/^models\//,'')).sort().reverse()},
@@ -182,8 +184,17 @@ const G={base:'https://generativelanguage.googleapis.com',
     for(let i=0;i<90&&file.state!=='ACTIVE';i++){if(file.state==='FAILED')throw new Error('Gemini ประมวลผลวิดีโอไม่สำเร็จ ลองไฟล์ .mp4 หรือ .mov อื่น');await sleep(2000);file=await this.json(this.base+'/v1beta/'+file.name)}
     if(file.state!=='ACTIVE')throw new Error('Gemini ประมวลผลวิดีโอนานเกินไป ลองใหม่อีกครั้ง');
     return{uri:file.uri,mime:file.mimeType||mime}},
-  async generate(parts){const body={contents:[{role:'user',parts}],generationConfig:{temperature:0.2,responseMimeType:'application/json'}};
-    const j=await this.json(this.base+'/v1beta/models/'+S.model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  async generate(parts){ // on a quota error: wait and retry once if Google says when, then fall back to other Flash models
+    const first=S.model,others=(S.models||[]).filter(n=>n!==first&&/flash/.test(n)).slice(0,4);let last;
+    for(const model of[first,...others]){
+      for(let tries=0;tries<2;tries++){
+        try{const r=await this.gen1(parts,model);if(model!==first){S.model=model;saveS();toast('โมเดล '+first+' โควต้าเต็ม เปลี่ยนไปใช้ '+model)}return r}
+        catch(e){last=e;if(e.status!==429)throw e;const w=+(e.raw.match(/retry in ([\d.]+)s/i)||[])[1];
+          if(tries||/limit:\s*0\b/.test(e.raw)||!(w>0&&w<=45))break;
+          busy('โควต้าเต็มชั่วคราว รอ '+Math.ceil(w)+' วินาทีแล้วลองใหม่…');await sleep(w*1000+500);busy('AI กำลังทำงานต่อ…')}}}
+    throw last},
+  async gen1(parts,model){const body={contents:[{role:'user',parts}],generationConfig:{temperature:0.2,responseMimeType:'application/json'}};
+    const j=await this.json(this.base+'/v1beta/models/'+model+':generateContent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
     const txt=(j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
     if(!txt)throw new Error('AI ไม่ส่งคำตอบกลับมา'+(j.promptFeedback?.blockReason?' ('+j.promptFeedback.blockReason+')':''));
     return parseJSON(txt)},
@@ -520,12 +531,13 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
   else if(a==='open'){P=await DB.get('projects',el.dataset.id);openScene=-1;stage.out=null;nav({name:'project',tab:'scenes'})}
   else if(a==='demo'){S.demo=!S.demo;saveS();render()}
   else if(a==='testkey'){S.apiKey=$('#k').value.trim();saveS();if(!S.apiKey)return toast('วาง API key ก่อน',true);busy('กำลังตรวจ key…');
-    try{const list=await G.models();if(!list.length)throw new Error('key นี้ไม่มีโมเดลที่ใช้ได้');if(!list.includes(S.model))S.model=G.pickDefault(list);saveS();
+    try{const list=await G.models();if(!list.length)throw new Error('key นี้ไม่มีโมเดลที่ใช้ได้');S.models=list;if(!list.includes(S.model))S.model=G.pickDefault(list);saveS();
       $('#m').innerHTML=list.map(n=>`<option ${n===S.model?'selected':''}>${esc(n)}</option>`).join('');toast('key ใช้ได้ เลือกโมเดล '+S.model)}finally{busy(false)}}
   else if(a==='analyze'){const file=$('#rf').files[0],url=$('#ru').value.trim();
     if(!file&&!url)return toast('อัพโหลดคลิปหรือวางลิงก์ YouTube ก่อน',true);
     if(!file&&!/youtu\.?be/.test(url))return toast('ลิงก์รองรับเฉพาะ YouTube สำหรับ TikTok/Reels ให้บันทึกคลิปแล้วอัพโหลดไฟล์',true);
     if(!file&&S.demo)return toast('โหมดสาธิตต้องอัพโหลดไฟล์คลิป',true);
+    if(!S.demo&&!(S.models||[]).length){try{S.models=await G.models();saveS()}catch{}}
     const np={id:uid(),created:Date.now(),name:$('#pn').value.trim()||'คลิป '+new Date().toLocaleDateString('th-TH'),brief:$('#pb').value.trim(),refUrl:file?'':url,scenes:[]};
     try{await analyze(np,file);P=np;openScene=0;stage.out=null;nav({name:'project',tab:'scenes'})}finally{busy(false)}}
   else if(a==='toggle'){openScene=openScene===i?-1:i;await render();if(openScene>=0)$('#sc'+i)?.scrollIntoView({block:'start',behavior:'smooth'})}
