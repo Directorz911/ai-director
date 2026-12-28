@@ -159,7 +159,7 @@ const G={base:'https://generativelanguage.googleapis.com',
     if(status===429){const model=(m.match(/model:\s*([\w.\-]+)/)||[])[1]||S.model,wait=(m.match(/retry in ([\d.]+)s/i)||[])[1];
       if(/limit:\s*0\b/.test(m))return'โมเดล '+model+' ใช้กับ key แบบฟรีไม่ได้ (โควต้าเป็น 0) เลือกโมเดลอื่นในหน้าตั้งค่า หรือเปิด Billing ใน Google AI Studio';
       return'โควต้า Gemini ของโมเดล '+model+' เต็ม'+(wait?' ลองใหม่ได้ในอีก '+Math.ceil(wait)+' วินาที':' รอสักครู่แล้วลองใหม่')+' หรือเปลี่ยนโมเดลในหน้าตั้งค่า'}
-    if(status>=500)return'เซิร์ฟเวอร์ Gemini ขัดข้องชั่วคราว ลองใหม่อีกครั้ง';
+    if(status>=500)return(status===503?'โมเดล '+S.model+' ของ Gemini มีผู้ใช้หนาแน่นอยู่ (503)':'เซิร์ฟเวอร์ Gemini ตอบกลับผิดพลาด ('+status+')')+' ลองใหม่อีกครั้ง เปลี่ยนโมเดล หรืออัพโหลดไฟล์คลิปแทนลิงก์'+(m?' · '+m.slice(0,140):'');
     return'Gemini ตอบกลับผิดพลาด '+status+': '+m.slice(0,200)},
   async json(url,opt={}){let r;try{r=await fetch(url,{...opt,headers:{...this.hdr(),...(opt.headers||{})}})}catch(e){throw new Error('เชื่อมต่อ Gemini ไม่ได้ ตรวจอินเทอร์เน็ต')}
     const t=await r.text();let j;try{j=JSON.parse(t)}catch{j={raw:t}} if(!r.ok){const e=new Error(this.err(r.status,j));e.status=r.status;e.raw=j?.error?.message||'';throw e} return j},
@@ -187,9 +187,11 @@ const G={base:'https://generativelanguage.googleapis.com',
   async generate(parts){ // on a quota error: wait and retry once if Google says when, then fall back to other Flash models
     const first=S.model,others=(S.models||[]).filter(n=>n!==first&&/flash/.test(n)).slice(0,4);let last;
     for(const model of[first,...others]){
-      for(let tries=0;tries<2;tries++){
-        try{const r=await this.gen1(parts,model);if(model!==first){S.model=model;saveS();toast('โมเดล '+first+' โควต้าเต็ม เปลี่ยนไปใช้ '+model)}return r}
-        catch(e){last=e;if(e.status!==429)throw e;const w=+(e.raw.match(/retry in ([\d.]+)s/i)||[])[1];
+      for(let tries=0;tries<3;tries++){
+        try{const r=await this.gen1(parts,model);if(model!==first){S.model=model;saveS();toast('โมเดล '+first+' ใช้ไม่ได้ตอนนี้ เปลี่ยนไปใช้ '+model)}return r}
+        catch(e){last=e;const busyErr=e.status>=500;if(e.status!==429&&!busyErr)throw e;
+          if(busyErr){if(tries>=2)break;busy('Gemini ไม่ว่าง กำลังลองใหม่ ('+(tries+1)+'/2)…');await sleep(4000*(tries+1));continue}
+          const w=+(e.raw.match(/retry in ([\d.]+)s/i)||[])[1];
           if(tries||/limit:\s*0\b/.test(e.raw)||!(w>0&&w<=45))break;
           busy('โควต้าเต็มชั่วคราว รอ '+Math.ceil(w)+' วินาทีแล้วลองใหม่…');await sleep(w*1000+500);busy('AI กำลังทำงานต่อ…')}}}
     throw last},
@@ -202,6 +204,8 @@ const G={base:'https://generativelanguage.googleapis.com',
     if(fps){try{return await this.generate([{...part,videoMetadata:{fps}},{text}])}catch(e){if(e.status!==400)throw e}}
     return this.generate([part,{text}])}
 };
+const ytId=u=>(String(u).match(/(?:v=|shorts\/|youtu\.be\/|embed\/|live\/)([\w-]{11})/)||[])[1];
+const ytWatch=u=>{const id=ytId(u);return id?'https://www.youtube.com/watch?v='+id:u};
 function parseJSON(t){t=t.replace(/^\s*```(?:json)?/i,'').replace(/```\s*$/,'');const a=t.indexOf('{'),b=t.lastIndexOf('}');
   try{return JSON.parse(a>=0?t.slice(a,b+1):t)}catch{throw new Error('AI ตอบกลับมาในรูปแบบที่อ่านไม่ได้ ลองวิเคราะห์ใหม่อีกครั้ง')}}
 
@@ -270,7 +274,7 @@ async function analyze(p,file){
     a={title:p.name,summary:'ข้อมูลตัวอย่างสำหรับทดลองขั้นตอน ไม่ได้วิเคราะห์จากคลิปจริง',duration:dur||12,aspect:'9:16',pacing:'ตัดทุก 3 วินาที',hook:'เปิดด้วยคำถามถึงปัญหา',audio:'เสียงพูดสด มีเพลงคลอเบาๆ',text_style:'ตัวหนาสีขาวขอบดำ กลางจอค่อนล่าง',sub_pos:'bottom',why:['Hook ชัดใน 3 วินาทีแรก','เห็นสินค้าเร็ว'],scenes:DEMO_SCENES(dur)};p.demo=true}
   else{let part;
     if(file){busy('กำลังส่งคลิปให้ AI…',0);const f=await G.upload(file,'ref',x=>busy('กำลังส่งคลิปให้ AI…',x));part={fileData:{fileUri:f.uri,mimeType:f.mime}}}
-    else part={fileData:{fileUri:p.refUrl}};
+    else part={fileData:{fileUri:ytWatch(p.refUrl)}};
     busy('AI กำลังแกะคลิปทีละช็อต… (อาจใช้เวลา 1-2 นาที)');a=await G.video(part,P_ANALYZE(p.brief),file?5:0)}
   p.scenes=normScenes(a,dur);delete a.scenes;p.info=a;p.sub={on:true,pos:['top','center','bottom'].includes(a.sub_pos)?a.sub_pos:'bottom',size:1,style:'outline',text:true};
   if(v){if(!S.demo){busy('กำลังจับจังหวะตัดให้ตรงเฟรม…',0);try{await snapCuts(v,p.scenes,dur,x=>busy('กำลังจับจังหวะตัดให้ตรงเฟรม…',x))}catch{}}
@@ -535,7 +539,7 @@ document.addEventListener('click',async e=>{const el=e.target.closest('[data-a]'
       $('#m').innerHTML=list.map(n=>`<option ${n===S.model?'selected':''}>${esc(n)}</option>`).join('');toast('key ใช้ได้ เลือกโมเดล '+S.model)}finally{busy(false)}}
   else if(a==='analyze'){const file=$('#rf').files[0],url=$('#ru').value.trim();
     if(!file&&!url)return toast('อัพโหลดคลิปหรือวางลิงก์ YouTube ก่อน',true);
-    if(!file&&!/youtu\.?be/.test(url))return toast('ลิงก์รองรับเฉพาะ YouTube สำหรับ TikTok/Reels ให้บันทึกคลิปแล้วอัพโหลดไฟล์',true);
+    if(!file&&!ytId(url))return toast('ลิงก์รองรับเฉพาะ YouTube สำหรับ TikTok/Reels ให้บันทึกคลิปแล้วอัพโหลดไฟล์',true);
     if(!file&&S.demo)return toast('โหมดสาธิตต้องอัพโหลดไฟล์คลิป',true);
     if(!S.demo&&!(S.models||[]).length){try{S.models=await G.models();saveS()}catch{}}
     const np={id:uid(),created:Date.now(),name:$('#pn').value.trim()||'คลิป '+new Date().toLocaleDateString('th-TH'),brief:$('#pb').value.trim(),refUrl:file?'':url,scenes:[]};
